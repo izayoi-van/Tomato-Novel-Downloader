@@ -19,8 +19,5 @@ if [ -n "${TOMATO_DATA_DIR:-}" ]; then
   args+=("--data-dir" "${TOMATO_DATA_DIR}")
 fi
 
-if [ -n "${TOMATO_WEB_PASSWORD:-}" ]; then
-  args+=("--password" "${TOMATO_WEB_PASSWORD}")
-fi
-
+# The server reads TOMATO_WEB_PASSWORD directly from its environment.
 exec /app/tomato-novel-downloader "${args[@]}" "$@"

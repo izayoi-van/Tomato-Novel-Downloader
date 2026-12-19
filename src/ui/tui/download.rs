@@ -39,6 +39,7 @@ pub(super) fn start_download_task(
     app.preview_modal_scroll_max = 0;
     app.last_preview_desc_area = None;
     app.download_progress = Some(ProgressSnapshot {
+        retry_after_seconds: 0,
         group_done: 0,
         group_total: downloader::dynamic_group_count(pending.plan.chapters.len()),
         saved_chapters: pending.downloaded_count,

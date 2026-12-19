@@ -3,12 +3,8 @@
 Runs the local maintenance checks for Tomato Novel Downloader.
 
 .DESCRIPTION
-This script intentionally avoids `cargo --all-features` because the project has
-mutually exclusive features: `official-api` and `no-official-api`.
-
-Run from the repository root:
-  pwsh ./scripts/maintain.ps1
-  powershell -ExecutionPolicy Bypass -File ./scripts/maintain.ps1
+Tests the public manifest with default and minimal features.
+Run from the repository root with pwsh ./scripts/maintain.ps1
 #>
 
 param(
@@ -29,6 +25,7 @@ function Invoke-Step {
 
     Write-Host "`n==> $Name" -ForegroundColor Cyan
     & $Script
+    if ($LASTEXITCODE -ne 0) { throw "$Name failed ($LASTEXITCODE)" }
 }
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
@@ -36,8 +33,10 @@ Set-Location $repoRoot
 
 Invoke-Step "Rust toolchain" {
     rustc --version
-    cargo --version
 }
+Invoke-Step "Cargo version" { cargo --version }
+Invoke-Step "Web UI syntax" { node --check src/ui/web/templates/app.js }
+Invoke-Step "Web UI tests" { node --test scripts/web-base-path.test.cjs }
 
 if (-not $SkipFmt) {
     Invoke-Step "Format check" {
@@ -46,26 +45,26 @@ if (-not $SkipFmt) {
 }
 
 Invoke-Step "Default feature tests" {
-    cargo test
+    cargo test --locked
 }
 
 Invoke-Step "Default feature clippy" {
-    cargo clippy --all-targets -- -D warnings
+    cargo clippy --locked --all-targets -- -D warnings
 }
 
 if (-not $SkipNoOfficial) {
     Invoke-Step "no-official-api tests" {
-        cargo test --no-default-features --features no-official-api
+        cargo test --locked --no-default-features --features no-official-api
     }
 
     Invoke-Step "no-official-api clippy" {
-        cargo clippy --no-default-features --features no-official-api --all-targets -- -D warnings
+        cargo clippy --locked --no-default-features --features no-official-api --all-targets -- -D warnings
     }
 }
 
 if (-not $SkipTree) {
     Invoke-Step "Duplicate dependency overview" {
-        cargo tree -d
+        cargo tree --locked -d
     }
 }
 

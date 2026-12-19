@@ -10,6 +10,7 @@
 
 pub mod downloader;
 pub mod models;
+pub(crate) mod official_bridge;
 pub mod plan;
 pub mod progress;
 pub(crate) mod segment_pool;

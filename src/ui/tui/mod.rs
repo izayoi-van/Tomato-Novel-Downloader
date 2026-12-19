@@ -963,7 +963,7 @@ fn log_search_error(stage: &str, query: &str, elapsed_ms: u64, err: &SearchError
 
 #[cfg(not(feature = "official-api"))]
 fn search_books(_query: &str) -> Result<Vec<SearchItem>> {
-    anyhow::bail!("当前构建未启用 official-api feature，搜索功能不可用")
+    anyhow::bail!("终端暂不支持搜索，请通过 --server 启动 Web 界面后搜索")
 }
 
 #[cfg(feature = "official-api")]
@@ -1116,11 +1116,11 @@ const SPINNER_FRAMES: &[char] = &['|', '/', '-', '\\'];
 const LOG_HEIGHT: u16 = 7;
 
 #[cfg(feature = "docker")]
-const ABOUT_BUTTONS: &[&str] = &["打开Github仓库", "返回"];
+const ABOUT_BUTTONS: &[&str] = &["打开上游仓库", "返回"];
 
 #[cfg(not(feature = "docker"))]
 const ABOUT_BUTTONS: &[&str] = &[
-    "打开Github仓库",
+    "打开上游仓库",
     "检查程序更新",
     "执行自更新",
     "不再提醒该版本",

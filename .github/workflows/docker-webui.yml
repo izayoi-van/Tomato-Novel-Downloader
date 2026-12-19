@@ -1,7 +1,14 @@
 name: Build & Push WebUI Docker Image
 
+# Disabled in this fork. This workflow requires the private upstream API and Docker Hub credentials.
+# Exclude all branches. Without a tag filter, tag pushes are excluded too.
 on:
-  workflow_dispatch:
+  push:
+    branches-ignore: ['**']
+
+# Original triggers, kept for reference:
+# on:
+#   workflow_dispatch:
 
 jobs:
   docker-webui-glibc:

@@ -184,6 +184,20 @@ target/
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
 
+# Local multi-source downloads, user data and build
+/book-sources.json
+/实测可用书源.json
+/书源实测报告.md
+/data/
+/books/
+/backups/
+/tomato-novel-downloader.exe
+/upstream/*.exe
+/renderer/*.exe
+/renderer/*.dll
+/renderer/*.nupkg
+/.env.local
+
 # Added by cargo
 
 /target

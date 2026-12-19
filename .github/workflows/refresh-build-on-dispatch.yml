@@ -1,10 +1,17 @@
 name: Refresh Build
 
+# Disabled in this fork. This workflow requires the private upstream API and its access token.
+# Exclude all branches. Without a tag filter, tag pushes are excluded too.
 on:
-  workflow_dispatch:
-  repository_dispatch:
-    types:
-      - build_trigger
+  push:
+    branches-ignore: ['**']
+
+# Original triggers, kept for reference:
+# on:
+#   workflow_dispatch:
+#   repository_dispatch:
+#     types:
+#       - build_trigger
 
 permissions:
   contents: read

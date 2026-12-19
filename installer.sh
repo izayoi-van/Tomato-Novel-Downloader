@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # 
+# 此脚本仅安装原项目的发行版。多书源版请按 MAINTAINING.md 构建。
 # 文件名：installer.sh
 # 功能：
 #   1. 自动通过 GitHub API 获取 Tomato-Novel-Downloader 最新版本

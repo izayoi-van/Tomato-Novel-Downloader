@@ -180,6 +180,7 @@ pub(crate) fn make_reporter(
 
     let mut reporter = ProgressReporter {
         snapshot: ProgressSnapshot {
+            retry_after_seconds: 0,
             group_done: 0,
             group_total,
             saved_chapters: total.saturating_sub(pending.len()),

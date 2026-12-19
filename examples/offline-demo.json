@@ -1,0 +1,30 @@
+{
+  "bookSourceName": "离线演示 · 夜航小记",
+  "bookSourceUrl": "https://demo.invalid/",
+  "bookSourceGroup": "示例",
+  "bookSourceType": 0,
+  "enabled": true,
+  "searchUrl": "/search?q={{key}}&page={{page}}",
+  "ruleSearch": {
+    "bookList": "@css:article",
+    "name": "tag.a@text",
+    "author": "span@text",
+    "bookUrl": "a@href"
+  },
+  "ruleBookInfo": {
+    "name": "h1@text",
+    "author": "span@text",
+    "intro": "p@text",
+    "tocUrl": "class.toc@href"
+  },
+  "ruleToc": {
+    "chapterList": "@css:ol li",
+    "chapterName": "a@text",
+    "chapterUrl": "a@href",
+    "nextTocUrl": "a.next@href"
+  },
+  "ruleContent": {
+    "content": "main@html",
+    "nextContentUrl": "a.next@href"
+  }
+}

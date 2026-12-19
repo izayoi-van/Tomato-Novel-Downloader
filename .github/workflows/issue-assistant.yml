@@ -1,15 +1,22 @@
 name: Issue Assistant
 
+# Disabled in this fork. This workflow requires a DeepSeek API key.
+# Exclude all branches. Without a tag filter, tag pushes are excluded too.
 on:
-    issues:
-        types:
-            - opened
-            - reopened
-            - labeled
-            - closed
-    issue_comment:
-        types:
-            - created
+  push:
+    branches-ignore: ['**']
+
+# Original triggers, kept for reference:
+# on:
+#     issues:
+#         types:
+#             - opened
+#             - reopened
+#             - labeled
+#             - closed
+#     issue_comment:
+#         types:
+#             - created
 
 permissions:
     contents: read

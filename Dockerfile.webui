@@ -8,19 +8,14 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends pkg-config libssl-dev ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy source (includes Tomato-Novel-Official-API as subdir in the build context)
+# Only public build inputs are included by .dockerignore.
 COPY . /workspace/Tomato-Novel-Downloader
-
-# Move the private dependency to expected sibling path
-RUN if [ -d "/workspace/Tomato-Novel-Downloader/Tomato-Novel-Official-API" ]; then \
-      mv /workspace/Tomato-Novel-Downloader/Tomato-Novel-Official-API /workspace/Tomato-Novel-Official-API; \
-    fi
 
 WORKDIR /workspace/Tomato-Novel-Downloader
 
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
-    cargo build --release --no-default-features --features official-api,tts,docker
+    cargo build --locked --release --no-default-features --features no-official-api,tts,docker
 
 FROM debian:bookworm-slim
 
@@ -32,12 +27,12 @@ WORKDIR /app
 
 COPY --from=builder /workspace/Tomato-Novel-Downloader/target/release/tomato-novel-downloader /app/tomato-novel-downloader
 COPY docker-entrypoint-webui.sh /app/entrypoint.sh
+COPY LICENSE third-party/msedge-tts-LICENSE.txt /app/licenses/
 
 RUN chmod +x /app/entrypoint.sh
 
 ENV TOMATO_WEB_ADDR=0.0.0.0:18423
 ENV TOMATO_DATA_DIR=
-ENV TOMATO_WEB_PASSWORD=
 
 EXPOSE 18423
 

@@ -129,6 +129,8 @@ pub struct ChapterRange {
 
 #[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub struct ProgressSnapshot {
+    #[serde(default)]
+    pub retry_after_seconds: u64,
     pub group_done: usize,
     pub group_total: usize,
     pub saved_chapters: usize,

@@ -1,13 +1,20 @@
 name: Isolated Investigator Acceptance
 
+# Disabled in this fork. This workflow requires a DeepSeek API key.
+# Exclude all branches. Without a tag filter, tag pushes are excluded too.
 on:
-  workflow_dispatch:
-    inputs:
-      issue_number:
-        description: Existing Issue to investigate without changing it or publishing a comment.
-        required: true
-        default: "428"
-        type: string
+  push:
+    branches-ignore: ['**']
+
+# Original triggers, kept for reference:
+# on:
+#   workflow_dispatch:
+#     inputs:
+#       issue_number:
+#         description: Existing Issue to investigate without changing it or publishing a comment.
+#         required: true
+#         default: "428"
+#         type: string
 
 permissions:
   contents: read

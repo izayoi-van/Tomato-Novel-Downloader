@@ -77,10 +77,10 @@ pub fn check_hotfix_and_apply(current_version: &str) -> Result<SelfUpdateOutcome
 }
 
 fn check_hotfix_and_apply_impl(current_version: &str) -> Result<SelfUpdateOutcome> {
-    if cfg!(feature = "docker") {
+    if crate::LOCAL_EDITION || cfg!(feature = "docker") {
         warn!(
             target: "self_update",
-            "Docker 构建已禁用热更新/自更新，请通过重新拉取镜像升级"
+            "多书源版已禁用上游热更新"
         );
         return Ok(SelfUpdateOutcome::Skipped);
     }
@@ -140,10 +140,10 @@ pub fn check_for_updates(current_version: &str, auto_yes: bool) -> Result<SelfUp
 }
 
 fn check_for_updates_impl(current_version: &str, auto_yes: bool) -> Result<SelfUpdateOutcome> {
-    if cfg!(feature = "docker") {
+    if crate::LOCAL_EDITION || cfg!(feature = "docker") {
         warn!(
             target: "self_update",
-            "Docker 构建已禁用自更新，请通过重新拉取镜像升级"
+            "多书源版已禁用上游程序自更新"
         );
         return Ok(SelfUpdateOutcome::Skipped);
     }
@@ -193,7 +193,7 @@ fn check_for_updates_impl(current_version: &str, auto_yes: bool) -> Result<SelfU
 }
 
 pub(crate) fn same_tag_hotfix_available(version: &str) -> Result<bool> {
-    if cfg!(feature = "docker") || is_cargo_run_like() {
+    if crate::LOCAL_EDITION || cfg!(feature = "docker") || is_cargo_run_like() {
         return Ok(false);
     }
     let matched = get_latest_release_asset()?;

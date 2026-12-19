@@ -1,16 +1,19 @@
+# =============================================================================
+# 多书源版使用原项目的公开构建配置，不依赖私有 Official-API。
+# 直接执行 cargo build --release --locked。
+# Windows 版可调用 upstream 目录中的原版程序下载番茄正文，导入书源直接访问指定网站。
+# =============================================================================
+
 [package]
 name = "tomato-novel-downloader"
-version = "2.5.2"
+version = "2.5.2-sources.3"
 edition = "2024"
 
 [features]
-# 默认构建：启用 Official-API（保持现有行为）。
-default = ["official-api", "tts", "clipboard", "clipboard-arboard"]
+# 默认构建使用公开依赖，番茄目录和书籍信息由网页解析。
+default = ["tts", "clipboard", "clipboard-arboard"]
 
-# 依赖 Tomato-Novel-Official-API 的实现。
-official-api = ["dep:tomato-novel-official-api"]
-
-# 不依赖 Official-API 的构建：目录/书信息走 web 解析；正文强制第三方模式。
+# 保留此特性以兼容原项目的构建命令。
 no-official-api = []
 
 # 有声书（TTS）：默认启用；在 musl/android 等环境可按需关闭。
@@ -32,6 +35,8 @@ docker = []
 
 [dependencies]
 anyhow = "1.0"
+scraper = "0.24"
+encoding_rs = "0.8"
 clap = { version = "4.5", features = ["derive"] }
 serde_json = "1.0"
 time = { version = "0.3", features = ["formatting", "macros"] }
@@ -60,10 +65,9 @@ uuid = { version = "1", features = ["v4", "v5"] }
 textwrap = "0.16"
 epub-builder = "0.7"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
-tomato-novel-official-api = { path = "../Tomato-Novel-Official-API", version = "0.2.8", optional = true }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls", "gzip"] }
 axum = "0.7"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "fs"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "fs", "net"] }
 tokio-util = { version = "0.7", features = ["io"] }
 futures-core = "0.3"
 genpdf = { version = "0.2", features = ["images"] }
@@ -80,9 +84,12 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Securit
 [target.'cfg(windows)'.build-dependencies]
 winres = "0.1"
 
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("official-api"))'] }
+
 [profile.release]
 opt-level = "z"
-lto = "fat"
+lto = "thin"
 debug = false
 panic = "unwind"
 strip = "symbols"

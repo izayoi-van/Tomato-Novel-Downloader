@@ -1,0 +1,32 @@
+{
+  "bookSourceName": "中文维基文库 · 章回小说（精确书名）",
+  "bookSourceGroup": "公版名著",
+  "bookSourceUrl": "https://zh.wikisource.org",
+  "bookSourceType": 0,
+  "bookSourceComment": "按维基文库原题查找，示例为「三國演義」或 https://zh.wikisource.org/wiki/三國演義 。仅适用于目录链接标题为「书名/第…回」的作品，略过序言与附录。请仅用于已确认属于公有领域的作品，保留署名及出处。持续使用时请在 User-Agent 中添加自己的联系网址或邮箱。",
+  "bookUrlPattern": "https://zh\\.wikisource\\.org/wiki/[^/?#]+",
+  "enabled": true,
+  "enabledExplore": false,
+  "concurrentRate": "1/2000",
+  "header": "{\"User-Agent\":\"Tomato-Novel-Downloader-Local/2.5.2 (local fork of https://github.com/zhongbai2333/Tomato-Novel-Downloader; user-directed book reader)\"}",
+  "searchUrl": "https://zh.wikisource.org/wiki/{{key}}",
+  "ruleSearch": {
+    "bookList": "@css:html",
+    "name": "@css:#firstHeading@text",
+    "author": "@css:#headerContainer a[href^='/wiki/Author:']@text",
+    "bookUrl": "@css:link[rel='canonical']@href"
+  },
+  "ruleBookInfo": {
+    "name": "@css:#firstHeading@text",
+    "author": "@css:#headerContainer a[href^='/wiki/Author:']@text",
+    "intro": "@css:link[rel='canonical']@href##^##中文维基文库原文 "
+  },
+  "ruleToc": {
+    "chapterList": "@css:.mw-parser-output li > a[href^='/wiki/'][title*='/第'][title$='回']",
+    "chapterName": "text",
+    "chapterUrl": "href"
+  },
+  "ruleContent": {
+    "content": "@css:.mw-parser-output > p, .mw-parser-output > dl@text"
+  }
+}

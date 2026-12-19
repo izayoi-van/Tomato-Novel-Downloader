@@ -128,7 +128,7 @@ fn empty_snapshot(path: String) -> crate::ui::web::state::LibraryScanInfo {
 }
 
 fn is_allowed_ext(ext: &str) -> bool {
-    matches!(ext, "epub" | "txt" | "mp3" | "wav")
+    matches!(ext, "epub" | "txt" | "pdf" | "mp3" | "wav")
 }
 
 fn scan_library_streaming(root: &Path, rel: &str, store: &LibraryScanStore) -> std::io::Result<()> {
@@ -234,6 +234,9 @@ fn is_internal_book_cache_dir(root: &Path, path: &Path) -> bool {
     let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
         return false;
     };
+    if crate::sources::is_id(name) {
+        return true;
+    }
     let book_id = name.split_once('_').map_or(name, |(id, _)| id);
     if book_id.is_empty() || !book_id.chars().all(|c| c.is_ascii_digit()) {
         return false;

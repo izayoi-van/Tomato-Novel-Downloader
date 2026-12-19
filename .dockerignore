@@ -1,10 +1,18 @@
-target/
-Tomato-Novel-Official-API/target/
-.git/
-.github/
-logs/
-novels/
-img/*
+# Send only the inputs required by the two Web UI builds.
+**
+!Cargo.toml
+!Cargo.lock
+!build.rs
+!.cargo/
+!.cargo/config.toml
+!src/
+!src/**
+!examples/
+!examples/offline-demo.json
+!examples/wikisource-zh-classics.json
+!img/
 !img/Tomato-downloader-ico.ico
-*.log
-*.tmp
+!docker-entrypoint-webui.sh
+!LICENSE
+!third-party/
+!third-party/msedge-tts-LICENSE.txt

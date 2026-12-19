@@ -846,6 +846,7 @@ pub(super) fn apply_preview_ready(app: &mut App, pending: PendingDownload) {
     app.preview_modal_open = true;
     app.input.clear();
     app.download_progress = Some(ProgressSnapshot {
+        retry_after_seconds: 0,
         group_done: 0,
         group_total: downloader::dynamic_group_count(total),
         saved_chapters: downloaded,

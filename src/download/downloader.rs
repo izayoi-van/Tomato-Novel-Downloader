@@ -557,6 +557,7 @@ pub fn download_with_plan_flow(
             &plan.book_id,
             &book_name,
             &mut manager,
+            &plan.chapters,
             &chosen_chapters,
             &pending,
             Some(&plan._raw),
@@ -601,6 +602,12 @@ pub fn download_with_plan_flow(
         reporter.reset_for_retry(chosen_chapters.len(), pending.len());
     }
 
+    if crate::sources::is_id(&plan.book_id) && !pending.is_empty() {
+        return Err(anyhow!(
+            "仍有 {} 章未下载成功，已保留进度，请稍后重试",
+            pending.len()
+        ));
+    }
     let finalize_result = finalize_from_manager(
         &mut manager,
         &chosen_chapters,
@@ -727,12 +734,22 @@ pub(crate) fn download_chapters_into_manager(
     book_id: &str,
     book_name: &str,
     manager: &mut BookManager,
+    all_chapters: &[ChapterRef],
     chosen_chapters: &[ChapterRef],
     pending_chapters: &[ChapterRef],
     directory_raw: Option<&Value>,
     reporter: &mut ProgressReporter,
     cancel: Option<&Arc<AtomicBool>>,
 ) -> Result<DownloadResult> {
+    if crate::sources::is_id(book_id) {
+        return crate::sources::download(
+            manager,
+            pending_chapters,
+            directory_raw,
+            reporter,
+            cancel,
+        );
+    }
     // 初始化段评进度：以磁盘缓存为准，避免断点续传时"假满"。
     if segment_enabled(config) && reporter.snapshot.comment_total > 0 {
         let seg_dir = manager.book_folder().join("segment_comments");
@@ -810,15 +827,28 @@ pub(crate) fn download_chapters_into_manager(
     };
 
     #[cfg(not(feature = "official-api"))]
-    let result = download_third_party_flow(
-        config,
-        book_name,
-        manager,
-        pending_chapters,
-        reporter,
-        cancel,
-        seg_pool.as_ref(),
-    );
+    let result = if config.use_official_api
+        && (super::official_bridge::available() || config.api_endpoints.is_empty())
+    {
+        super::official_bridge::download(
+            book_id,
+            all_chapters,
+            pending_chapters,
+            manager,
+            reporter,
+            cancel,
+        )
+    } else {
+        download_third_party_flow(
+            config,
+            book_name,
+            manager,
+            pending_chapters,
+            reporter,
+            cancel,
+            seg_pool.as_ref(),
+        )
+    };
 
     if let Some(pool) = seg_pool.as_mut() {
         pool.shutdown(reporter);
@@ -1045,6 +1075,11 @@ pub(crate) fn finalize_from_manager(
         .unwrap_or(false);
 
     let all_success = count_success_for_chosen(manager, chosen) == chosen.len();
+    if !finalize_ok && crate::sources::is_id(&manager.book_id) {
+        return Err(anyhow!(
+            "导出失败，已保存章节进度，请检查保存路径、覆盖和格式设置"
+        ));
+    }
     if finalize_ok
         && manager.config.auto_clear_dump
         && finished

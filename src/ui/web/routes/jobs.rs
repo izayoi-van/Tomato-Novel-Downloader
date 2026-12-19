@@ -104,7 +104,7 @@ pub(crate) async fn create_job(
         let plan = match dl::prepare_download_plan(&cfg, &book_id, dl::BookMeta::default()) {
             Ok(p) => p,
             Err(e) => {
-                jobs.set_failed(handle.id, format!("prepare plan failed: {e}"));
+                jobs.set_failed(handle.id, format!("加载书籍失败：{e:#}"));
                 return;
             }
         };
@@ -124,7 +124,8 @@ pub(crate) async fn create_job(
             if start >= 1 && end >= 1 && start <= end && end <= total {
                 Some(dl::ChapterRange { start, end })
             } else {
-                None
+                jobs.set_failed(handle.id, format!("章节范围超出当前目录（共 {total} 章）"));
+                return;
             }
         } else {
             None
@@ -181,7 +182,7 @@ pub(crate) async fn create_job(
                     // ensure state is canceled
                     let _ = jobs.request_cancel(handle.id);
                 } else {
-                    jobs.set_failed(handle.id, format!("download failed: {e}"));
+                    jobs.set_failed(handle.id, format!("下载失败：{e:#}"));
                 }
             }
         }

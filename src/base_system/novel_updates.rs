@@ -352,6 +352,12 @@ fn fetch_remote_totals_worker(
         return;
     };
     while let Some(book_id) = queue.lock().ok().and_then(|mut q| q.pop_front()) {
+        if crate::sources::is_id(&book_id) {
+            if let Ok(plan) = crate::sources::plan(&book_id) {
+                let _ = tx.send((book_id, plan.chapters.len()));
+            }
+            continue;
+        }
         let total = client
             .fetch_directory(&book_id)
             .ok()
@@ -372,6 +378,12 @@ fn fetch_remote_totals_worker(
         return;
     };
     while let Some(book_id) = queue.lock().ok().and_then(|mut q| q.pop_front()) {
+        if crate::sources::is_id(&book_id) {
+            if let Ok(plan) = crate::sources::plan(&book_id) {
+                let _ = tx.send((book_id, plan.chapters.len()));
+            }
+            continue;
+        }
         let total = client
             .fetch_chapter_list(&book_id)
             .map(|list| list.len())
@@ -383,7 +395,7 @@ fn fetch_remote_totals_worker(
 }
 
 fn parse_book_folder_name(name: &str) -> Option<(String, String)> {
-    if name.chars().all(|c| c.is_ascii_digit()) {
+    if crate::sources::is_id(name) || name.chars().all(|c| c.is_ascii_digit()) {
         return Some((name.to_string(), name.to_string()));
     }
 

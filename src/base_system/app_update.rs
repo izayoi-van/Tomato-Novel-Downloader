@@ -165,7 +165,7 @@ fn check_update_report_blocking_with_timeout_impl(
     current_version: &str,
     timeout: Duration,
 ) -> Result<UpdateCheckReport> {
-    if cfg!(feature = "docker") {
+    if crate::LOCAL_EDITION || cfg!(feature = "docker") {
         return Ok(docker_update_report(current_version));
     }
 
@@ -207,8 +207,8 @@ fn docker_update_report(current_version: &str) -> UpdateCheckReport {
         current_tag: current_tag.clone(),
         latest: LatestRelease {
             tag_name: current_tag.clone(),
-            name: Some("Docker build".to_string()),
-            body: Some("Docker 构建已禁用程序自更新，请通过重新拉取镜像进行升级。".to_string()),
+            name: Some("多书源版".to_string()),
+            body: Some("多书源版已禁用上游程序自更新。".to_string()),
             html_url: None,
             published_at: None,
         },
@@ -218,11 +218,11 @@ fn docker_update_report(current_version: &str) -> UpdateCheckReport {
 }
 
 pub async fn fetch_latest_release_async() -> Result<LatestRelease> {
-    if cfg!(feature = "docker") {
+    if crate::LOCAL_EDITION || cfg!(feature = "docker") {
         return Ok(LatestRelease {
             tag_name: normalize_tag(env!("CARGO_PKG_VERSION")),
-            name: Some("Docker build".to_string()),
-            body: Some("Docker 构建已禁用程序自更新，请通过重新拉取镜像进行升级。".to_string()),
+            name: Some("多书源版".to_string()),
+            body: Some("多书源版已禁用上游程序自更新。".to_string()),
             html_url: None,
             published_at: None,
         });

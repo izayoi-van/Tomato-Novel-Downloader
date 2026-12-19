@@ -20,8 +20,12 @@ mod book_parser;
 mod download;
 mod network_parser;
 mod prewarm_state;
+mod sources;
 mod third_party;
 mod ui;
+
+// An upstream binary would replace this fork and remove all source support.
+pub(crate) const LOCAL_EDITION: bool = true;
 
 use base_system::config::ConfigSpec;
 use base_system::context::Config;
@@ -113,6 +117,8 @@ fn main() -> Result<()> {
 
 fn run(cli: Cli) -> Result<()> {
     let data_dir = cli.data_dir.as_ref().map(std::path::Path::new);
+
+    sources::init(data_dir.unwrap_or(std::path::Path::new(".")));
 
     if cli.self_update {
         use base_system::self_update::SelfUpdateOutcome;

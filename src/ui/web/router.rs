@@ -40,6 +40,13 @@ pub(crate) fn build_router(state: AppState) -> Router {
         .route("/api/library", get(routes::library::api_library))
         .route("/download/*path", get(routes::download::download_file))
         .route("/download-zip/*path", get(routes::download::download_zip))
+        .route("/api/sources", get(routes::sources::list))
+        .route(
+            "/api/sources/import",
+            post(routes::sources::import)
+                .layer(axum::extract::DefaultBodyLimit::max(17 * 1024 * 1024)),
+        )
+        .route("/api/sources/manage", post(routes::sources::manage))
         .route("/api/search", get(routes::search::api_search))
         .route("/api/preview/:book_id", get(routes::preview::api_preview))
         .route(

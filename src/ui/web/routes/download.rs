@@ -78,6 +78,7 @@ pub(crate) async fn download_file(
 
     let mime = match ext.as_str() {
         "epub" => "application/epub+zip",
+        "pdf" => "application/pdf",
         "txt" => "text/plain; charset=utf-8",
         "mp3" => "audio/mpeg",
         "wav" => "audio/wav",
@@ -105,7 +106,7 @@ pub(crate) async fn download_file(
 }
 
 fn is_allowed_ext(ext: &str) -> bool {
-    matches!(ext, "epub" | "txt" | "mp3" | "wav")
+    matches!(ext, "epub" | "txt" | "pdf" | "mp3" | "wav")
 }
 
 fn resolve_target(

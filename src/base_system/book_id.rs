@@ -82,7 +82,7 @@ pub fn parse_book_id(input: &str) -> Option<String> {
         return None;
     }
 
-    if trimmed.chars().all(|c| c.is_ascii_digit()) {
+    if crate::sources::is_id(trimmed) || trimmed.chars().all(|c| c.is_ascii_digit()) {
         return Some(trimmed.to_string());
     }
 

@@ -237,6 +237,7 @@ body {
 /* ===== Main Content ===== */
 .main-content {
   flex: 1;
+  min-width: 0;
   margin-left: var(--sidebar-width);
   padding: 28px 32px;
   max-width: 1100px;
@@ -671,6 +672,137 @@ button.success {
   border-top: 1px solid var(--border);
 }
 
+/* ===== Book sources ===== */
+.source-note,
+.source-message,
+.source-controls,
+.source-errors {
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}
+.source-note,
+.source-message,
+.source-errors,
+#searchResults td,
+#previewContent,
+#jobsBody td,
+#historyBody code,
+#updatesBody code {
+  overflow-wrap: anywhere;
+}
+.source-message:not(:empty),
+.source-errors { margin-top: 10px; }
+#sourceListHint:not(:empty) { margin-bottom: 10px; }
+.source-errors summary {
+  color: var(--code-color);
+  cursor: pointer;
+}
+.source-errors div {
+  max-height: 14rem;
+  overflow-y: auto;
+  margin-top: 8px;
+  padding: 10px 14px;
+  border-radius: 7px;
+  background: var(--input-bg);
+}
+.source-controls a {
+  margin-left: auto;
+  margin-right: 0;
+  white-space: nowrap;
+}
+#searchSource, #sourceFilter, #sourceListFilter {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+#searchSource { max-width: 28rem; }
+#sourceFilter { max-width: 16rem; }
+#q { min-width: 0; }
+.source-import-fields {
+  border: 0;
+  min-width: 0;
+}
+.source-modes {
+  display: inline-flex;
+  gap: 3px;
+  border-radius: 8px;
+  padding: 3px;
+  margin-bottom: 14px;
+  background: var(--btn-default-bg);
+}
+.source-modes label { position: relative; cursor: pointer; }
+.source-modes input {
+  position: absolute;
+  opacity: 0;
+  height: 1px;
+  width: 1px;
+}
+.source-modes span {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  border-radius: 6px;
+  padding: 5px 12px;
+}
+.source-modes input:checked + span {
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--text-main);
+  font-weight: 600;
+}
+.source-modes input:focus-visible + span {
+  outline: 2px solid var(--primary);
+}
+.source-import-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.source-import-row input, .source-import-row textarea {
+  min-width: 0;
+  max-width: none;
+  flex: 1;
+}
+.source-import-row textarea {
+  resize: vertical;
+  font-family: ui-monospace, Consolas, monospace;
+}
+.source-import-row input[type="file"] {
+  border: 1px dashed var(--border);
+  border-radius: 7px;
+  padding: 4px;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.88rem;
+  background: var(--input-bg);
+}
+.source-import-row input::file-selector-button {
+  border: none;
+  border-radius: 5px;
+  padding: 5px 12px;
+  margin-right: 10px;
+  background: var(--btn-default-bg);
+  color: var(--text-main);
+  cursor: pointer;
+  font: inherit;
+}
+.source-table td:first-child {
+  overflow-wrap: anywhere;
+}
+.source-table td:nth-child(2),
+.source-table td:last-child {
+  width: 1%;
+  white-space: nowrap;
+}
+.source-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.source-actions button[data-action="delete"] {
+  color: var(--code-color);
+  background: var(--primary-light);
+}
+
 /* ===== Config Section (in modal) ===== */
 .configSection {
   margin-bottom: 20px;
@@ -918,5 +1050,25 @@ button.success {
 
   .config-field { flex-direction: column; align-items: flex-start; }
   .config-field .field-label { min-width: unset; }
+}
+
+@media (max-width: 560px) {
+  #sources .card, #search .card { padding: 16px; }
+  .source-import-row { flex-direction: column; }
+  .source-import-row input, .source-import-row textarea {
+    width: 100%;
+    flex: auto;
+  }
+  .source-import-row button { width: 100%; justify-content: center; }
+  .source-modes { display: flex; }
+  .source-modes label { flex: 1; text-align: center; }
+  .source-modes span { padding: 5px 2px; }
+  .source-controls { gap: 8px; }
+  #sourceFilter, #sourceListFilter { order: 1; flex-basis: 100%; max-width: none; }
+  #searchSource { flex-basis: 8rem; }
+  .source-table td, .source-table th,
+  #search td, #search th { padding: 9px 7px; }
+  .source-actions { flex-direction: column; }
+  .source-actions button { justify-content: center; }
 }
 

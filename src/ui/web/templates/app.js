@@ -392,6 +392,15 @@ async function refreshAppUpdate(manual) {
   if (hint) hint.textContent = manual ? '检查中…' : '';
 
   const data = await j('/api/app_update');
+  if (data.local_edition) {
+    if (hint) hint.textContent = '多书源版已停用上游自动升级，避免覆盖本地版本。';
+    for (const id of ['appSelfUpdate','appUpdateCheck','appUpdateDismiss']) {
+      const btn = document.getElementById(id);
+      if (btn) btn.disabled = true;
+    }
+    showAppUpdateBanner(false);
+    return {latestTag: '', hasUpdate: false};
+  }
   const latestTag = (data.latest_tag || '').toString();
   const latestBody = (data.latest_body || '').toString();
   const latestUrl = (data.latest_url || '').toString();
@@ -854,27 +863,337 @@ async function refreshLibrary(start = true) {
   }
 }
 
-// ── Search ─────────────────────────────────────────────────────────
+// ── Imported book sources ──────────────────────────────────────────
 
-async function doSearch(q) {
-  const out = document.getElementById('searchResults');
-  out.innerHTML = '';
-  if (!q) return;
-  const data = await j(`/api/search?q=${encodeURIComponent(q)}`);
-  const items = data.items || [];
-  if (items.length === 0) {
-    out.innerHTML = '<tr class="empty-row"><td colspan="4">无结果</td></tr>';
+const sources = { items: [], official: null, busy: false };
+const SOURCE_MAX_BYTES = 8 * 1024 * 1024;
+
+function sourceMessage(id, message, error = false) {
+  const el = document.getElementById(id);
+  el.textContent = message;
+  el.classList.toggle('error', error);
+}
+
+function sourceErrors(id, errors) {
+  const details = document.getElementById(id);
+  details.classList.toggle('hidden', !errors.length);
+  details.open = errors.length > 0 && errors.length <= 3;
+  details.querySelector('div').textContent = errors.join('\n');
+}
+
+function sourceMatches(source, query) {
+  return [source.name, source.url, source.group].some(value =>
+    (value || '').toLowerCase().includes(query)
+  );
+}
+
+function renderSources() {
+  const query = document.getElementById('sourceListFilter').value.trim().toLowerCase();
+  const visible = sources.items.filter(item => sourceMatches(item, query));
+  const enabled = sources.items.filter(item => item.enabled).length;
+  const summary = '已启用 ' + enabled + ' / ' + sources.items.length;
+  document.getElementById('sourceCount').textContent = query
+    ? summary + ' · 匹配 ' + visible.length
+    : summary;
+  const tbody = document.getElementById('sourcesBody');
+  if (!visible.length) {
+    const empty = sources.items.length ? '未找到匹配的书源' : '暂无导入书源，可从上方添加。番茄小说可在搜索页直接选择。';
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="3">' + empty + '</td></tr>';
     return;
   }
-  for (const b of items) {
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td>${esc(b.title ?? '')}</td>
-      <td>${esc(b.author ?? '')}</td>
-      <td><code>${esc(b.book_id)}</code></td>
-      <td><button data-bookid="${esc(b.book_id)}" class="startDownload sm primary">下载</button></td>
-    `;
-    out.appendChild(tr);
+  tbody.innerHTML = visible.map(item => `
+    <tr data-id="${esc(item.id)}">
+      <td>
+        <strong>${esc(item.name)}</strong>
+        ${item.group ? `<span class="badge">${esc(item.group)}</span>` : ''}
+        <div class="source-note">${esc(item.url)}</div>
+      </td>
+      <td>${item.enabled ? '<span class="badge success">已启用</span>' : '<span class="badge">已停用</span>'}</td>
+      <td><div class="source-actions">
+        ${item.enabled ? '<button class="sm" data-action="search">搜索</button>' : ''}
+        <button class="sm" data-action="${item.enabled ? 'disable' : 'enable'}">${item.enabled ? '停用' : '启用'}</button>
+        <button class="sm" data-action="delete">删除</button>
+      </div></td>
+    </tr>`).join('');
+}
+
+function renderSearchSources(preferred) {
+  const select = document.getElementById('searchSource');
+  const filter = document.getElementById('sourceFilter');
+  const enabled = sources.items.filter(item => item.enabled);
+  filter.classList.toggle('hidden', !enabled.length);
+  if (!enabled.length) filter.value = '';
+  const query = filter.value.trim().toLowerCase();
+  const matches = enabled.filter(item => sourceMatches(item, query));
+  const previous = preferred ?? select.value;
+  select.replaceChildren();
+  if (!query) {
+    select.add(new Option(sources.official === false ? '番茄小说 · ID 或链接' : '番茄小说', ''));
+    if (enabled.length) select.add(new Option('全部已启用的导入书源（' + enabled.length + '）', 'all'));
+  }
+  for (const item of matches) {
+    select.add(new Option(item.name + ' · ' + item.url, item.id));
+  }
+  if (!select.length) select.add(new Option('没有匹配的书源', 'none'));
+  select.value = previous;
+  if (select.selectedIndex < 0) select.value = query ? select.options[0].value : enabled.length ? 'all' : '';
+  updateSearchSource();
+}
+
+async function refreshSources() {
+  const data = await j('/api/sources');
+  const useImported = !data.official_search && !sources.items.some(item => item.enabled);
+  sources.items = data.items || [];
+  sources.official = data.official_search;
+  renderSources();
+  renderSearchSources(useImported ? 'all' : undefined);
+}
+
+function sourcePost(action, payload) {
+  return j('/api/sources/' + action, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+}
+
+async function manageSources(action, item) {
+  if (sources.busy) return;
+  if (action === 'search') {
+    document.getElementById('sourceFilter').value = '';
+    renderSearchSources(item.id);
+    window.location.hash = '#search';
+    document.getElementById('q').focus();
+    return;
+  }
+  if (action === 'delete' && !confirm('删除书源「' + item.name + '」？\n' + item.url + '\n删除后，该书源的书籍将无法继续更新。')) return;
+  sources.busy = true;
+  const fields = document.querySelector('.source-import-fields');
+  const refresh = document.getElementById('sourceRefresh');
+  const table = document.getElementById('sourcesBody');
+  fields.disabled = refresh.disabled = table.inert = true;
+  sourceMessage('sourceListHint', '');
+  try {
+    if (action === 'example') {
+      const report = await sourcePost('import', {example: item.key});
+      if (!report.added && !report.updated) throw new Error((report.errors || []).join('；') || '示例导入失败');
+      document.getElementById('sourceFilter').value = '';
+      document.getElementById('sourceListFilter').value = '';
+      await refreshSources();
+      const example = sources.items.find(s => s.url === item.url);
+      if (!example) throw new Error('未找到示例书源');
+      renderSearchSources(example.id);
+      window.location.hash = '#search';
+      document.getElementById('q').value = item.query;
+      document.getElementById('q').focus();
+      sourceMessage('searchHint', '已导入 ' + example.name + '，点击搜索试读《' + item.query + '》。');
+      return;
+    } else if (action === 'import') {
+      await importSources(fields.form);
+      document.getElementById('sourceFilter').value = '';
+      document.getElementById('sourceListFilter').value = '';
+    } else if (item) {
+      await sourcePost('manage', { id: item.id, action });
+    }
+    await refreshSources();
+  } catch (err) {
+    sourceMessage('sourceListHint', '书源操作失败，' + err.message, true);
+    if (sources.official === null) {
+      document.getElementById('sourceCount').textContent = '加载失败';
+      sourceMessage('searchHint', '未能加载书源列表，请在书源管理中刷新。', true);
+    }
+  } finally {
+    fields.disabled = refresh.disabled = table.inert = false;
+    sources.busy = false;
+  }
+}
+
+async function importSources(form) {
+  const { mode, file, paste, url } = form.elements;
+  const fromFile = mode.value === 'file';
+  const fromLink = mode.value === 'url';
+  const inputs = fromFile ? Array.from(file.files) : [fromLink ? url.value.trim() : paste.value.trim()];
+  const errors = [];
+  let added = 0, updated = 0, skipped = 0, failed = 0;
+  sourceErrors('sourceImportErrors', []);
+  for (const [index, input] of inputs.entries()) {
+    sourceMessage('sourceImportHint', '正在导入 ' + (index + 1) + ' / ' + inputs.length + ' …');
+    const prefix = fromFile ? input.name + ' · ' : '';
+    try {
+      if (!input) throw new Error('请先输入书源内容或地址');
+      if (fromLink && !/^https:\/\//i.test(input)) throw new Error('请输入以 https:// 开头的书源地址');
+      if ((fromFile ? input.size : new Blob([input]).size) > SOURCE_MAX_BYTES) {
+        throw new Error('超过 8 MiB，请拆分书源文件后重试');
+      }
+      const payload = fromLink ? { url: input } : { data: fromFile ? await input.text() : input };
+      const report = await sourcePost('import', payload);
+      added += report.added;
+      updated += report.updated;
+      skipped += report.skipped;
+      for (const detail of report.errors || []) errors.push(prefix + detail);
+    } catch (err) {
+      failed++;
+      errors.push(prefix + err.message);
+    }
+  }
+  const summary = ['新增 ' + added, '更新 ' + updated, '跳过 ' + skipped];
+  if (failed) summary.push('导入失败 ' + failed + (fromFile ? ' 个文件' : ' 次'));
+  sourceMessage('sourceImportHint', summary.join(' · '), added + updated === 0);
+  sourceErrors('sourceImportErrors', errors);
+  if (!failed && !skipped && !errors.length) form.elements[mode.value].value = '';
+}
+
+function wireSources() {
+  document.getElementById('sampleOffline').addEventListener('click', () =>
+    manageSources('example', {key:'offline', url:'https://demo.invalid/', query:'夜航小记'}));
+  document.getElementById('sampleWiki').addEventListener('click', () =>
+    manageSources('example', {key:'wiki', url:'https://zh.wikisource.org/', query:'三國演義'}));
+  const form = document.getElementById('sourceImport');
+  function selectMode() {
+    const mode = form.elements.mode.value;
+    const hints = {
+      file: '可多选 UTF-8 编码的 JSON 文件，每个文件最多 8 MiB。',
+      paste: '可直接粘贴「阅读」导出的 JSON 内容，最多 8 MiB。',
+      url: '填写可直接访问的 HTTPS 书源 JSON 地址，最多 4 MiB。'
+    };
+    for (const name of Object.keys(hints)) {
+      const field = form.elements[name];
+      field.classList.toggle('hidden', mode !== name);
+      field.disabled = mode !== name;
+    }
+    document.getElementById('sourceModeHint').textContent = hints[mode];
+  }
+  selectMode();
+  form.querySelector('.source-modes').addEventListener('change', selectMode);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    manageSources('import');
+  });
+  document.getElementById('sourceRefresh').addEventListener('click', () => manageSources('refresh'));
+  document.getElementById('sourceListFilter').addEventListener('input', renderSources);
+  document.getElementById('sourcesBody').addEventListener('click', event => {
+    const button = event.target.closest('button[data-action]');
+    if (!button) return;
+    const item = sources.items.find(source => source.id === button.closest('tr').dataset.id);
+    if (item) manageSources(button.dataset.action, item);
+  });
+  document.getElementById('sourceFilter').addEventListener('input', () => renderSearchSources());
+  document.getElementById('searchSource').addEventListener('change', updateSearchSource);
+}
+
+// ── Search ─────────────────────────────────────────────────────────
+
+let searchController = null;
+
+function emptyResults(text) {
+  document.getElementById('searchResults').innerHTML =
+    '<tr class="empty-row"><td colspan="4">' + esc(text) + '</td></tr>';
+}
+
+function updateSearchSource() {
+  searchController?.abort();
+  const source = document.getElementById('searchSource').value;
+  const query = document.getElementById('q');
+  const submit = document.getElementById('searchSubmit');
+  const idOnly = !source && sources.official === false;
+  query.placeholder = idOnly ? '输入番茄 Book ID 或粘贴分享链接' :
+    source ? '输入书名、作者或书籍链接' : '输入关键词、番茄 Book ID 或链接';
+  submit.textContent = idOnly ? '预览' : '搜索';
+  submit.disabled = source === 'none';
+  let notice = '';
+  if (source === 'none') {
+    notice = '请修改筛选条件，或清空筛选以显示全部书源。';
+  } else if (source === 'all') {
+    notice = '聚合搜索最多查询 12 个已启用的导入书源。也可以选择单个书源，粘贴书籍详情页链接。';
+  } else if (idOnly) {
+    notice = '番茄可通过 ID 或链接预览，下载正文需配置兼容接口。要使用关键词搜索，请先导入书源。';
+  } else if (source) {
+    const item = sources.items.find(s => s.id === source);
+    notice = item?.searchable === false ? '该书源只支持通过书籍详情页链接下载。' :
+      item?.url === 'https://shuqi.com/' ? '仅下载网页公开章节，已过滤 VIP。正文使用独立的 Edge 临时环境加载。' :
+      item?.url === 'https://zh.wikisource.org/' ? '请输入维基文库使用的准确书名，例如「三國演義」，或粘贴书籍链接。' :
+      '可以搜索关键词，也可以直接粘贴该站的书籍详情页链接。';
+  }
+  document.getElementById('sourceNotice').textContent = notice;
+  sourceMessage('searchHint', '');
+  sourceErrors('searchErrors', []);
+  emptyResults(query.placeholder);
+}
+
+async function doSearch(event) {
+  event.preventDefault();
+  const q = document.getElementById('q').value.trim();
+  const selector = document.getElementById('searchSource');
+  let source = selector.value;
+  if (!q || source === 'none') return;
+  // 粘贴三个平台的作品页时直接选取相应书源。关键词仍按下拉框选择查询。
+  if (/^https?:\/\//i.test(q)) {
+    try {
+      const u = new URL(q);
+      const host = u.hostname.replace(/^www\./, '');
+      const official = host === 'fanqienovel.com' && /^\/page\/\d+\/?$/.test(u.pathname);
+      const site = host === 'shuqi.com' && /^\/book\/\d+\.html$/.test(u.pathname)
+        ? 'https://shuqi.com/' : host === 'qimao.com' && /^\/shuku\/\d+\/?$/.test(u.pathname)
+          ? 'https://www.qimao.com/' : null;
+      const matched = official ? '' : sources.items.find(s => s.enabled && s.url === site)?.id;
+      if (matched !== undefined && matched !== source) {
+        document.getElementById('sourceFilter').value = '';
+        renderSearchSources(matched);
+        source = selector.value;
+      }
+    } catch { /* 非标准分享链接沿用已有处理流程。 */ }
+  }
+  searchController?.abort();
+  sourceMessage('searchHint', '');
+  sourceErrors('searchErrors', []);
+  // Imported sites may also use /page/123 or book_id=123 in their URLs.
+  const bookId = /^src_[a-f0-9]+$/.test(q) ? q : !source ? parseBookId(q) : '';
+  if (bookId) {
+    emptyResults('在预览中选择下载范围并确认');
+    return startDownload(bookId);
+  }
+  if (!source && sources.official === false) {
+    sourceMessage('searchHint', '请输入番茄 Book ID、分享链接，或切换到已启用的导入书源。', true);
+    return;
+  }
+  const controller = new AbortController();
+  searchController = controller;
+  const submit = document.getElementById('searchSubmit');
+  submit.disabled = true;
+  emptyResults('搜索中…');
+  try {
+    const params = new URLSearchParams({ q, source });
+    const data = await j('/api/search?' + params, { signal: controller.signal });
+    if (controller.signal.aborted) return;
+    if (data.error) throw new Error(data.error);
+    const items = data.items || [];
+    const errors = data.errors || [];
+    sourceMessage('searchHint', '找到 ' + items.length + ' 条结果' + (errors.length ? '，有 ' + errors.length + ' 条提示' : ''));
+    sourceErrors('searchErrors', errors);
+    if (!items.length) {
+      emptyResults(errors.length ? '请查看书源错误，或选择其他书源' : '未找到相关书籍');
+      return;
+    }
+    document.getElementById('searchResults').innerHTML = items.map(b => `
+      <tr>
+        <td>${esc(b.title || '未知书名')}${source ? '' : `<div class="small">${esc(b.book_id)}</div>`}</td>
+        <td>${esc(b.author || '—')}</td>
+        <td>${esc(b.source_name || '番茄小说')}</td>
+        <td><button data-bookid="${esc(b.book_id)}" class="startDownload sm primary">预览下载</button></td>
+      </tr>`).join('');
+    if (source && /^https?:\/\//i.test(q) && items.length === 1 && window.location.hash === '#search') {
+      await openPreview(items[0].book_id);
+    }
+  } catch (err) {
+    if (!controller.signal.aborted) {
+      sourceMessage('searchHint', '搜索失败，' + err.message, true);
+      emptyResults('请检查输入或更换书源后重试');
+    }
+  } finally {
+    if (searchController === controller) {
+      searchController = null;
+      if (!controller.signal.aborted) submit.disabled = false;
+    }
   }
 }
 
@@ -1016,7 +1335,8 @@ async function openPreview(bookId) {
     }
 
     if (cover) {
-      const candidates = buildCoverCandidates(preview);
+      // URLs inside imported source responses are untrusted. Never load them in the browser.
+      const candidates = bookId.startsWith('src_') ? [] : buildCoverCandidates(preview);
       let coverIdx = 0;
 
       const loadCandidate = () => {
@@ -1060,6 +1380,7 @@ async function confirmPreview() {
   if (!currentPreviewBookId || !currentPreviewData) { showPreviewModal(false); return; }
 
   const bookId = currentPreviewBookId;
+  const bookTitle = currentPreviewData.book_name || bookId;
   const rangeInput = document.getElementById('previewRangeInput');
   const rangeHint = document.getElementById('previewRangeHint');
   const rangeText = rangeInput ? rangeInput.value.trim() : '';
@@ -1108,8 +1429,8 @@ async function confirmPreview() {
     const hint = document.getElementById('searchHint');
     if (hint) {
       hint.textContent = rangeStart && rangeEnd
-        ? `已创建下载任务：${bookId} (章节 ${rangeStart}-${rangeEnd})`
-        : `已创建下载任务：${bookId}`;
+        ? `已创建下载任务「${bookTitle}」第 ${rangeStart} 至 ${rangeEnd} 章`
+        : `已创建下载任务「${bookTitle}」`;
     }
   } catch (err) {
     alert(`创建任务失败: ${err}`);
@@ -1164,7 +1485,11 @@ async function refreshJobs() {
     if (needsPostConfig) {
       stateHtml = '<span class="badge warning">待配置</span>';
     } else switch (vState) {
-      case 'running': stateHtml = `<span class="badge info">${pct}%</span>`; break;
+      case 'running': {
+        const wait = Number(it.progress?.retry_after_seconds);
+        stateHtml = wait > 0 ? `<span class="badge warning">限流，${wait} 秒后重试</span>` : `<span class="badge info">${pct}%</span>`;
+        break;
+      }
       case 'queued':  stateHtml = '<span class="badge">排队中</span>'; break;
       case 'done':    stateHtml = '<span class="badge success">完成</span>'; break;
       case 'failed':  stateHtml = '<span class="badge danger">失败</span>'; break;
@@ -1180,7 +1505,7 @@ async function refreshJobs() {
       btnHtml = `<button data-jobid="${esc(it.id)}" data-kind="${esc(kind)}" class="configJob sm warning">配置...</button>`;
     } else switch (vState) {
       case 'done':
-        btnHtml = `<button data-jobid="${esc(it.id)}" data-title="${esc(title)}" class="goLibrary sm success">完成</button>`;
+        btnHtml = `<button data-jobid="${esc(it.id)}" data-title="${esc(title)}" class="goLibrary sm success">查看文件</button>`;
         break;
       case 'failed':
       case 'partial':
@@ -1195,7 +1520,7 @@ async function refreshJobs() {
 
     tr.innerHTML = `
       <td><span class="badge">${esc(it.id)}</span></td>
-      <td>${esc(title)}</td>
+      <td>${esc(title)}${['failed', 'partial'].includes(vState) && it.message ? `<div class="small error">${esc(it.message)}</div>` : ''}</td>
       <td>${stateHtml}</td>
       <td>${esc(progressText)}</td>
       <td>${btnHtml}</td>
@@ -1479,7 +1804,14 @@ function wire() {
     });
   }
 
-  window.addEventListener('hashchange', () => switchSection(window.location.hash));
+  window.addEventListener('hashchange', () => {
+    const hash = window.location.hash;
+    switchSection(hash);
+    if (hash === '#library') refreshLibrary().catch(err => sourceMessage('libHint', err.message, true));
+    if (hash === '#history') refreshHistory().catch(err => sourceMessage('historyHint', err.message, true));
+  });
+  document.getElementById('libRefresh').addEventListener('click', () =>
+    refreshLibrary().catch(err => sourceMessage('libHint', err.message, true)));
   switchSection(window.location.hash);
 
   // -- Theme Toggle --
@@ -1523,31 +1855,9 @@ function wire() {
     });
   }
 
-  // -- Search --
-  const searchForm = document.getElementById('searchForm');
-  if (searchForm) {
-    searchForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const q = document.getElementById('q').value.trim();
-      const hint = document.getElementById('searchHint');
-      if (hint) hint.textContent = '';
-
-      const bookId = parseBookId(q);
-      if (bookId) {
-        try {
-          await startDownload(bookId);
-          if (hint) hint.textContent = `已创建下载任务：${bookId}`;
-          const out = document.getElementById('searchResults');
-          if (out) out.innerHTML = '<tr class="empty-row"><td colspan="4">已加入任务队列，可在"任务"页查看进度</td></tr>';
-        } catch (err) {
-          if (hint) hint.textContent = '创建任务失败';
-          alert(err);
-        }
-        return;
-      }
-      try { await doSearch(q); } catch (err) { alert(err); }
-    });
-  }
+  // -- Book sources and search --
+  wireSources();
+  document.getElementById('searchForm').addEventListener('submit', doSearch);
 
   // -- Updates --
   const updBtn = document.getElementById('updatesRefresh');
@@ -1798,12 +2108,13 @@ function highlightLibraryItem(title) {
 async function boot() {
   wire();
   await refreshStatus();
+  await manageSources('refresh');
   await refreshConfig();
   await refreshRawConfig();
   await Promise.allSettled([
     refreshJobs(),
     refreshHistory(),
-    refreshLibrary(false),
+    refreshLibrary(true),
   ]);
   refreshUpdates().catch(() => {});
   if (!isDockerBuild) refreshAppUpdate(false).catch(() => {});

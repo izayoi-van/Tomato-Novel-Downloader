@@ -18,22 +18,25 @@ use crate::ui::web::state::AppState;
 #[derive(Debug, Deserialize)]
 pub(crate) struct SearchQuery {
     pub(crate) q: String,
+    #[serde(default)]
+    pub(crate) source: String,
 }
 
 pub(crate) async fn api_search(
     State(_state): State<AppState>,
     Query(q): Query<SearchQuery>,
 ) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    if !q.source.is_empty() {
+        return super::sources::run(move || crate::sources::search(&q.source, &q.q)).await;
+    }
     #[cfg(not(feature = "official-api"))]
     {
         let keyword = q.q.trim();
         if keyword.is_empty() {
             return Ok(Json(json!({"items": []})));
         }
-        Ok(Json(json!({
-            "items": [],
-            "error": "search requires `official-api` feature",
-        })))
+        let keyword = keyword.to_string();
+        super::sources::run(move || crate::download::official_bridge::search(&keyword)).await
     }
 
     #[cfg(feature = "official-api")]

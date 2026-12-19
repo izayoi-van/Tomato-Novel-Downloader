@@ -149,7 +149,11 @@ fn prepare_output_path(manager: &BookManager, fmt: &str) -> std::io::Result<Path
     } else {
         manager.book_name.as_str()
     };
-    let safe_book = safe_fs_name(raw_name, "_", 120);
+    let mut safe_book = safe_fs_name(raw_name, "_", 120);
+    if crate::sources::is_id(&manager.book_id) {
+        // Prevent files for identical titles on different sites from replacing each other.
+        safe_book.push_str(&format!(" [{}]", &manager.book_id[4..12]));
+    }
     let dir = manager.default_save_dir();
     std::fs::create_dir_all(&dir)?;
 

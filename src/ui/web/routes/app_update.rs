@@ -15,18 +15,19 @@ use crate::ui::web::state::{AppState, SelfUpdateState};
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub(crate) async fn api_app_update() -> Result<Json<Value>, StatusCode> {
-    if cfg!(feature = "docker") {
+    if crate::LOCAL_EDITION || cfg!(feature = "docker") {
         let current_tag = format!("v{VERSION}");
         return Ok(Json(json!({
             "current": VERSION,
             "current_tag": current_tag,
             "latest_tag": current_tag,
-            "latest_name": "Docker build",
-            "latest_body": "Docker 构建已禁用程序自更新，请通过重新拉取镜像进行升级。",
+            "latest_name": "多书源版",
+            "latest_body": "多书源版已禁用上游程序自更新。",
             "latest_url": Value::Null,
             "published_at": Value::Null,
             "has_update": false,
-            "docker_build": true,
+            "docker_build": cfg!(feature = "docker"),
+            "local_edition": crate::LOCAL_EDITION,
         })));
     }
 
@@ -70,7 +71,7 @@ pub(crate) async fn api_self_update(
     Extension(client): Extension<ClientAddress>,
     Json(_request): Json<StartUpdate>,
 ) -> Result<Json<Value>, StatusCode> {
-    if cfg!(feature = "docker") {
+    if crate::LOCAL_EDITION || cfg!(feature = "docker") {
         return Err(StatusCode::BAD_REQUEST);
     }
 

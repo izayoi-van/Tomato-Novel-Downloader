@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Tomato Novel Downloader</title>
+    <title>多书源小说下载器 · Tomato</title>
     <link rel="icon" type="image/x-icon" href="{{WEB_BASE_PATH}}/assets/favicon.ico" />
     <link rel="stylesheet" href="{{WEB_BASE_PATH}}/assets/app.css" />
 </head>
@@ -16,7 +16,7 @@
                 stroke-linecap="round" stroke-linejoin="round">
                 <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
             </svg>
-            Tomato DL
+            多书源下载器
         </div>
         <nav class="nav">
             <a href="#status" class="active">
@@ -31,6 +31,13 @@
                     <line x1="21" y1="21" x2="16.65" y2="16.65" />
                 </svg>
                 搜索/下载
+            </a>
+            <a href="#sources">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 4h4v16H3zM10 4v16M13 5l4-1 4 15-4 1z" />
+                </svg>
+                书源管理
             </a>
             <a href="#jobs">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -135,11 +142,26 @@
         <section id="search" class="section">
             <h2>搜索/下载</h2>
             <div class="card">
+                <div class="row source-controls">
+                    <label for="searchSource">书源</label>
+                    <select id="searchSource">
+                        <option value="">番茄小说</option>
+                    </select>
+                    <input id="sourceFilter" class="hidden" type="text" placeholder="按名称、分组或域名筛选书源"
+                        aria-label="筛选搜索书源" autocomplete="off" />
+                    <a href="#sources" class="link-primary">书源管理</a>
+                </div>
                 <form id="searchForm" class="form-inline-stretch">
-                    <input type="text" id="q" name="q" placeholder="输入关键词、Book ID 或链接…" autocomplete="off" aria-label="搜索关键词、Book ID 或链接" title="搜索关键词、Book ID 或链接" />
-                    <button type="submit" class="primary">搜索/下载</button>
+                    <input type="text" id="q" name="q" placeholder="输入书名、作者或书籍链接" required
+                        autocomplete="off" aria-label="搜索关键词、番茄 Book ID 或书籍链接" />
+                    <button id="searchSubmit" type="submit" class="primary">搜索</button>
                 </form>
-                <div id="searchHint" class="k mt-8"></div>
+                <p id="sourceNotice" class="source-note mt-8"></p>
+                <div id="searchHint" class="source-message" role="status"></div>
+                <details id="searchErrors" class="source-errors hidden">
+                    <summary>查看书源错误</summary>
+                    <div class="text-pre-wrap"></div>
+                </details>
             </div>
 
             <div class="table-wrap">
@@ -148,15 +170,74 @@
                         <tr>
                             <th>书名</th>
                             <th>作者</th>
-                            <th>Book ID</th>
+                            <th>书源</th>
                             <th class="col-action-sm">操作</th>
                         </tr>
                     </thead>
                     <tbody id="searchResults">
                         <tr class="empty-row">
-                            <td colspan="4">输入关键词开始搜索</td>
+                            <td colspan="4">选择书源后，输入关键词或粘贴书籍链接</td>
                         </tr>
                     </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- ===== Book sources ===== -->
+        <section id="sources" class="section">
+            <h2>书源管理</h2>
+            <div class="card">
+                <h3 class="mb-6">导入「阅读」3.0 书源</h3>
+                <p class="source-note mb-16">支持单个文本书源或书源数组，兼容常用 CSS、默认选择器和 JSONPath 规则。暂不支持 JavaScript、XPath 和需要登录的书源。请仅导入可信来源。</p>
+                <div class="row source-controls mb-16">
+                    <button id="sampleOffline" class="sm" type="button">导入离线示例</button>
+                    <button id="sampleWiki" class="sm" type="button">导入中文维基文库</button>
+                    <span class="source-note">示例会填好搜索词，点击搜索即可试用。</span>
+                </div>
+                <form id="sourceImport">
+                    <fieldset class="source-import-fields">
+                        <div class="source-modes" role="group" aria-label="选择导入方式">
+                            <label><input type="radio" name="mode" value="file" checked /><span>本地文件</span></label>
+                            <label><input type="radio" name="mode" value="paste" /><span>粘贴 JSON</span></label>
+                            <label><input type="radio" name="mode" value="url" /><span>网络地址</span></label>
+                        </div>
+                        <div class="source-import-row">
+                            <input type="file" name="file" multiple required accept=".json,.txt,application/json,text/plain"
+                                aria-label="选择一个或多个 UTF-8 书源文件" />
+                            <textarea class="hidden" name="paste" rows="5" spellcheck="false" disabled required
+                                aria-label="书源 JSON" placeholder="粘贴一个书源对象 { … } 或多个书源组成的数组 [ … ]"></textarea>
+                            <input class="hidden" type="text" name="url" inputmode="url" autocomplete="off" disabled required
+                                aria-label="书源 JSON 的 HTTPS 地址" placeholder="https://example.org/sources.json" />
+                            <button type="submit" class="primary">导入书源</button>
+                        </div>
+                        <p id="sourceModeHint" class="source-note mt-8">可多选 UTF-8 编码的 JSON 文件，每个文件最多 8 MiB。</p>
+                    </fieldset>
+                </form>
+                <div id="sourceImportHint" class="source-message" role="status"></div>
+                <details id="sourceImportErrors" class="source-errors hidden">
+                    <summary>查看跳过原因</summary>
+                    <div class="text-pre-wrap"></div>
+                </details>
+            </div>
+            <div class="row source-controls">
+                <h3 class="mb-0">已导入</h3>
+                <span id="sourceCount" class="badge" role="status">加载中…</span>
+                <input type="text" id="sourceListFilter" placeholder="筛选名称、分组或域名" aria-label="筛选已导入的书源"
+                    autocomplete="off" />
+                <button id="sourceRefresh" type="button" class="sm">刷新</button>
+                <a href="#search" class="link-primary">前往搜索</a>
+            </div>
+            <div id="sourceListHint" class="source-message" role="status"></div>
+            <div class="table-wrap">
+                <table class="table source-table">
+                    <thead>
+                        <tr>
+                            <th>书源</th>
+                            <th>状态</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sourcesBody"></tbody>
                 </table>
             </div>
         </section>
@@ -256,7 +337,8 @@
                     <span class="k">当前路径</span>
                     <code id="libPath">/</code>
                     <button id="libBack" type="button" class="sm">返回上级</button>
-                    <span id="libHint" class="k">loading</span>
+                    <button id="libRefresh" type="button" class="sm">刷新</button>
+                    <span id="libHint" class="k">正在读取…</span>
                 </div>
             </div>
 

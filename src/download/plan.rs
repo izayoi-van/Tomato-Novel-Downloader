@@ -35,6 +35,9 @@ pub fn prepare_download_plan(
     book_id: &str,
     meta_hint: BookMeta,
 ) -> Result<DownloadPlan> {
+    if crate::sources::is_id(book_id) {
+        return crate::sources::plan(book_id);
+    }
     info!(target: "download", book_id, "准备下载计划");
     let directory = DirectoryClient::new().context("init DirectoryClient")?;
     let (dir_url, _content_urls) = resolve_api_urls(config)?;
@@ -126,6 +129,9 @@ pub fn prepare_download_plan(
     book_id: &str,
     meta_hint: BookMeta,
 ) -> Result<DownloadPlan> {
+    if crate::sources::is_id(book_id) {
+        return crate::sources::plan(book_id);
+    }
     info!(target: "download", book_id, "准备下载计划（no-official）");
     prepare_download_plan_web(config, book_id, meta_hint)
 }

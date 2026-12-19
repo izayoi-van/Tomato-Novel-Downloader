@@ -106,9 +106,9 @@ pub(super) fn draw_about(frame: &mut ratatui::Frame, app: &mut App) {
         text.push_str(message);
         text.push_str("\n\n");
     }
-    text.push_str("项目地址: https://github.com/zhongbai2333/Tomato-Novel-Downloader\n");
+    text.push_str("上游项目 https://github.com/zhongbai2333/Tomato-Novel-Downloader\n");
     text.push_str("Fork From: https://github.com/Dlmily/Tomato-Novel-Downloader-Lite\n");
-    text.push_str("作者: zhongbai2333\n");
+    text.push_str("上游作者 zhongbai2333\n");
     text.push_str("本项目仅供学习交流使用，请勿用于商业及违法行为。\n");
     text.push_str(&format!("\n当前版本: v{}\n", env!("CARGO_PKG_VERSION")));
 
@@ -116,13 +116,15 @@ pub(super) fn draw_about(frame: &mut ratatui::Frame, app: &mut App) {
     {
         text.push_str("\n===== 免费声明 =====\n");
         text.push_str(
-            "本程序完全免费，官方仓库: https://github.com/zhongbai2333/Tomato-Novel-Downloader\n",
+            "本程序完全免费，上游仓库 https://github.com/zhongbai2333/Tomato-Novel-Downloader\n",
         );
         text.push_str("如果你为此付费，你被欺骗了。\n");
     }
 
     text.push_str("\n===== 程序更新 =====\n");
-    if cfg!(feature = "docker") {
+    if crate::LOCAL_EDITION {
+        text.push_str("多书源版已关闭上游自动更新。\n");
+    } else if cfg!(feature = "docker") {
         text.push_str("Docker 构建已禁用程序自更新，请通过重新拉取镜像进行升级。\n");
     } else if let Some(rep) = &app.app_update_report {
         text.push_str(&format!("当前: {}\n", rep.current_tag));

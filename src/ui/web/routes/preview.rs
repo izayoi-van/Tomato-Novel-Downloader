@@ -104,6 +104,9 @@ fn resolve_local_preview_cover_key_with_web_fallback(
     book_id: &str,
     meta: &dl::BookMeta,
 ) -> Option<String> {
+    if crate::sources::is_id(book_id) {
+        return None;
+    }
     // 第一轮：使用 prepare_download_plan 返回的元数据中的封面 URL
     if let Some(k) = resolve_local_preview_cover_key(cfg, meta) {
         return Some(k);
@@ -184,7 +187,7 @@ pub(crate) async fn api_preview(
     })
     .await
     .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "预览任务执行失败"))?
-    .map_err(|err| api_error(StatusCode::BAD_GATEWAY, format!("加载目录失败: {err}")))?;
+    .map_err(|err| api_error(StatusCode::BAD_GATEWAY, format!("加载目录失败: {err:#}")))?;
 
     let meta = &plan.meta;
     let chapter_count = plan.chapters.len();
@@ -202,13 +205,17 @@ pub(crate) async fn api_preview(
     .await
     .map_err(|_| api_error(StatusCode::INTERNAL_SERVER_ERROR, "封面缓存任务执行失败"))?;
 
-    let local_cover_url = cover_key
-        .map(|k| state.base_path.url(&format!("/api/preview-cover/{k}")))
-        .unwrap_or_else(|| {
-            state
-                .base_path
-                .url(&format!("/api/preview-cover-by-book/{book_id}"))
-        });
+    let local_cover_url = if crate::sources::is_id(&book_id) {
+        String::new()
+    } else {
+        cover_key
+            .map(|k| state.base_path.url(&format!("/api/preview-cover/{k}")))
+            .unwrap_or_else(|| {
+                state
+                    .base_path
+                    .url(&format!("/api/preview-cover-by-book/{book_id}"))
+            })
+    };
 
     Ok(Json(json!({
         "book_id": book_id,
@@ -260,6 +267,9 @@ pub(crate) async fn api_preview_cover_by_book(
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::BAD_REQUEST)?;
+    if crate::sources::is_id(&book_id) {
+        return Err(StatusCode::NOT_FOUND);
+    }
     if book_id.is_empty() {
         return Err(StatusCode::BAD_REQUEST);
     }
@@ -325,6 +335,9 @@ pub(crate) async fn api_preview_cleanup(
         .await
         .unwrap_or(None)
         .unwrap_or_default();
+    if crate::sources::is_id(&book_id) {
+        return StatusCode::NO_CONTENT;
+    }
     if book_id.is_empty() {
         return StatusCode::BAD_REQUEST;
     }

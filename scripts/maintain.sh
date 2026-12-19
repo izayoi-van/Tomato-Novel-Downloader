@@ -2,8 +2,7 @@
 set -euo pipefail
 
 # Local maintenance checks for Tomato Novel Downloader.
-# Do not use `cargo --all-features`: `official-api` and `no-official-api`
-# are mutually exclusive by design.
+# Test the public manifest with default and minimal features.
 
 skip_fmt=0
 skip_no_official=0
@@ -40,28 +39,32 @@ step "Rust toolchain"
 rustc --version
 cargo --version
 
+step "Web UI checks"
+node --check src/ui/web/templates/app.js
+node --test scripts/web-base-path.test.cjs
+
 if [[ "$skip_fmt" -eq 0 ]]; then
   step "Format check"
   cargo fmt --all -- --check
 fi
 
 step "Default feature tests"
-cargo test
+cargo test --locked
 
 step "Default feature clippy"
-cargo clippy --all-targets -- -D warnings
+cargo clippy --locked --all-targets -- -D warnings
 
 if [[ "$skip_no_official" -eq 0 ]]; then
   step "no-official-api tests"
-  cargo test --no-default-features --features no-official-api
+  cargo test --locked --no-default-features --features no-official-api
 
   step "no-official-api clippy"
-  cargo clippy --no-default-features --features no-official-api --all-targets -- -D warnings
+  cargo clippy --locked --no-default-features --features no-official-api --all-targets -- -D warnings
 fi
 
 if [[ "$skip_tree" -eq 0 ]]; then
   step "Duplicate dependency overview"
-  cargo tree -d
+  cargo tree --locked -d
 fi
 
 printf '\nAll requested maintenance checks completed.\n'
